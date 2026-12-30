@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Alerta Gestor — Hecho en 114</title>
+<style>
+:root{color-scheme:light;--rojo:#C90511;--bg:#F1F3F5;--card:#fff;--texto:#171A1F;--muted:#59616D;--borde:#D5DAE1;--bad:#B91C1C;--warn:#A74D04;--info:#0369A1;--ok:#3F6B52}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#14171B;--card:#1F242A;--texto:#F0F2F4;--muted:#A8B0BB;--borde:#363D46;--bad:#FF8A84;--warn:#F5B14C;--info:#6CC4F5;--ok:#8FCBA5}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--texto);padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+header{background:var(--rojo);color:#fff;padding:18px}
+.brand{max-width:720px;margin:auto}h1{margin:0;font-size:24px}.seal{font-size:12px;opacity:.85}
+#nav{position:fixed;bottom:0;left:0;right:0;z-index:10;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--borde);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+#nav button{border:0;background:none;color:var(--muted);font-size:11px;padding:12px 0;min-width:0}
+#nav button.active{background:var(--rojo);color:#fff}
+main{max-width:720px;margin:auto;padding:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button,.btn{border:1px solid var(--borde);background:var(--card);color:var(--texto);padding:11px 14px;border-radius:10px;font:600 14px system-ui,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;margin:0}
+button.primary{background:var(--rojo);color:#fff;border-color:var(--rojo)}
+button.danger{color:var(--bad)}button:disabled{opacity:.6}
+.card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:12px}
+h2{margin-top:0;font-size:19px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:end}
+label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+input,select{width:100%;padding:11px;border:1px solid var(--borde);border-radius:10px;font-size:16px;background:var(--card);color:var(--texto)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.kpi{display:block;font-size:12px;padding:10px 4px}.kpi b{display:block;font-size:28px}
+.kpi[data-filter=vencida] b{color:var(--bad)}.kpi[data-filter=hoy] b{color:var(--warn)}.kpi[data-filter=proxima] b{color:var(--info)}
+.kpi.active{border:2px solid var(--texto)}
+.item{--c:var(--ok);background:var(--card);border-left:7px solid var(--c);border-radius:12px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:76px 1fr;gap:12px}
+.item.vencida{--c:var(--bad)}.item.hoy{--c:var(--warn)}.item.proxima{--c:var(--info)}
+.dias{text-align:center;color:var(--c);font-size:12px}.dias b{display:block;font-size:30px;line-height:1.1}
+.thumb{width:64px;height:64px;object-fit:cover;border-radius:8px;margin-top:6px}
+.item .row{grid-column:1/-1;justify-content:flex-end}
+.badge{color:var(--c);font-size:12px;font-weight:700}
+.small{font-size:13px;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.hidden{display:none}.scroll{overflow:auto;margin-top:14px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid var(--borde);padding:8px;text-align:left}
+#lector{margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1>Alerta Gestor</h1><span class="seal">Hecho en 114</span></div>
+  <nav class="row" id="nav">
+    <button data-tab="alertas" class="active">Alertas</button>
+    <button data-tab="captura">Capturar</button>
+    <button data-tab="catalogo">Catálogo</button>
+    <button data-tab="categorias">Categorías</button>
+    <button data-tab="respaldo">Respaldo</button>
+  </nav>
+</header>
+<main>
+<section id="tab-alertas">
+  <div class="kpis">
+    <button class="kpi" data-filter="vencida" aria-pressed="false"><b id="cnt-vencida">0</b>Vencidas</button>
+    <button class="kpi" data-filter="hoy" aria-pressed="false"><b id="cnt-hoy">0</b>Atender hoy</button>
+    <button class="kpi" data-filter="proxima" aria-pressed="false"><b id="cnt-proxima">0</b>Próximas (7 días)</button>
+  </div>
+  <div class="card grid">
+    <div><label for="filtro-estado">Filtro de estado</label>
+      <select id="filtro-estado"><option value="todas">Todas</option><option value="vencida">Vencidas</option><option value="hoy">Atender hoy</option><option value="proxima">Próximas (7 días)</option></select></div>
+    <div><label for="filtro-texto">Buscar código, producto o lote</label><input id="filtro-texto" placeholder="Ej. 750100..., Alpura, LOTE-1"></div>
+    <div><button id="btn-reset">Limpiar filtro</button></div>
+  </div>
+  <div id="lista"></div>
+</section>
+
+<section id="tab-captura" class="hidden">
+  <form class="card" id="form">
+    <h2>Nueva captura / barrido</h2>
+    <div class="grid">
+      <div><label for="codigo">Código de barras</label><input id="codigo" required autocomplete="off" placeholder="Escribe o escanea"><button type="button" id="btn-escanear" style="margin-top:6px;width:100%">Escanear con la cámara</button><div id="lector"></div></div>
+      <div><label for="descripcion">Descripción del producto</label><input id="descripcion" required placeholder="Ej. Leche Alpura 460 g"></div>
+      <div><label for="categoria">Categoría</label><select id="categoria"></select></div>
+      <div><label for="lote">Lote</label><input id="lote" placeholder="Opcional"></div>
+      <div><label for="caducidad">Fecha de caducidad</label><input type="date" id="caducidad" required></div>
+      <div><label for="fecha-captura">Fecha de alerta (calculada)</label><input type="date" id="fecha-captura" readonly></div>
+      <div><label for="foto">Foto (se reduce a 600 px)</label><input type="file" id="foto" accept="image/*"></div>
+      <div><label for="nota">Nota / barrido</label><input id="nota" placeholder="Ej. Revisión pasillo 4"></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button type="submit" class="primary" id="btn-guardar">Guardar registro</button><button type="reset">Limpiar</button></div>
+    <p class="small" id="msg-captura" role="status"></p>
+  </form>
+</section>
+
+<section id="tab-catalogo" class="hidden"><div class="card">
+  <h2>Catálogo local de códigos</h2>
+  <div class="grid">
+    <div><label for="cat-codigo">Código</label><input id="cat-codigo" placeholder="750..."></div>
+    <div><label for="cat-desc">Descripción</label><input id="cat-desc" placeholder="Nombre del producto"></div>
+    <div><button class="primary" id="btn-add-cod">Guardar en catálogo</button></div>
+  </div>
+  <div class="scroll"><table><thead><tr><th>Código</th><th>Descripción</th><th></th></tr></thead><tbody id="tabla-catalogo"></tbody></table></div>
+</div></section>
+
+<section id="tab-categorias" class="hidden"><div class="card">
+  <h2>Categorías y días de anticipación</h2>
+  <div class="grid">
+    <div><label for="nc-nombre">Categoría</label><input id="nc-nombre" placeholder="Ej. Panadería"></div>
+    <div><label for="nc-dias">Días antes de caducar</label><input type="number" id="nc-dias" min="0" value="15"></div>
+    <div><button class="primary" id="btn-add-categoria">Agregar / Actualizar</button></div>
+  </div>
+  <div class="scroll"><table><thead><tr><th>Categoría</th><th>Días</th><th></th></tr></thead><tbody id="tabla-categorias"></tbody></table></div>
+</div></section>
+
+<section id="tab-respaldo" class="hidden"><div class="card">
+  <h2>Exportar, importar y respaldo</h2>
+  <div class="row">
+    <button class="primary" id="btn-json">Guardar respaldo (con fotos)</button>
+    <label class="btn">Restaurar respaldo<input type="file" id="input-json" accept=".json,application/json" class="hidden"></label>
+    <button id="btn-csv-todo">Exportar CSV (todo)</button>
+    <button id="btn-csv-pend">Exportar CSV (pendientes)</button>
+    <label class="btn">Importar CSV<input type="file" id="input-csv" accept=".csv,text/csv" class="hidden"></label>
+  </div>
+  <p class="small" id="msg-respaldo" role="status">Los datos se guardan solo en este navegador. Haz un respaldo con frecuencia.</p>
+</div></section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+const LS = { items: 'ag114_items_v1', cats: 'ag114_cats_v1', catalogo: 'ag114_catalogo_v1' };
+const DEFAULT_CATS = [['Harina',90],['Leches',90],['Cafés y suplementos para cafés',90],['Dulcería',45],['Chocolates',45],['Botanas',15],['Tostadas y tortillas de harina',30]].map(([nombre,dias]) => ({nombre,dias}));
+const CAMPOS = ['codigo','descripcion','categoria','lote','caducidad','fechaCaptura','nota'];
+const $ = id => document.getElementById(id);
+let db = null, items = [], cats = [], catalogo = {}, fotoPromesa = Promise.resolve(''), autoDesc = '', turno = 0, editId = '', camara = null;
+
+/* ---------- Almacenamiento ---------- */
+function leer(clave, defecto) {
+  try { return JSON.parse(localStorage.getItem(clave)) || defecto; }
+  catch {
+    try { localStorage.setItem(clave + '_danado', localStorage.getItem(clave)); } catch {}
+    return defecto;
+  }
+}
+function guardar() {
+  try {
+    localStorage.setItem(LS.items, JSON.stringify(items));
+    localStorage.setItem(LS.cats, JSON.stringify(cats));
+    localStorage.setItem(LS.catalogo, JSON.stringify(catalogo));
+    return true;
+  } catch {
+    alert('No se pudo guardar: el navegador no tiene espacio o bloquea el almacenamiento.');
+    return false;
+  }
+}
+function openDB() {
+  return new Promise((ok, mal) => {
+    const req = indexedDB.open('alerta_gestor_v114_db', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('fotos', { keyPath: 'id' });
+    req.onsuccess = () => ok(req.result);
+    req.onerror = () => mal(req.error);
+  });
+}
+function fotos(modo, accion) {
+  if (!db) return Promise.resolve(null);
+  return new Promise(ok => {
+    try {
+      const tx = db.transaction('fotos', modo);
+      const req = accion(tx.objectStore('fotos'));
+      tx.oncomplete = () => ok(req.result || true);
+      tx.onerror = tx.onabort = () => ok(null);
+    } catch { ok(null); }
+  });
+}
+const saveFoto = (id, dataUrl) => fotos('readwrite', s => s.put({ id, dataUrl }));
+const getFoto = async id => (await fotos('readonly', s => s.get(id)))?.dataUrl || '';
+const deleteFoto = id => fotos('readwrite', s => s.delete(id));
+
+/* ---------- Fechas ---------- */
+const toISO = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function sumarDias(iso, n) {
+  const [y,m,d] = iso.split('-').map(Number);
+  return toISO(new Date(y, m-1, d+n));
+}
+// Acepta AAAA-MM-DD o DD/MM/AAAA; devuelve '' si la fecha no existe
+function fechaISO(t) {
+  t = String(t || '').trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), y, mes, d;
+  if (m) [, y, mes, d] = m;
+  else if ((m = t.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2}|\d{4})$/))) { [, d, mes, y] = m; if (y.length === 2) y = '20' + y; }
+  else return '';
+  const f = new Date(+y, mes-1, +d);
+  return f.getMonth() === mes-1 && f.getDate() === +d ? toISO(f) : '';
+}
+const diasDe = nombre => Number(cats.find(c => c.nombre === nombre)?.dias ?? 15);
+function estado(it) {
+  const hoy = toISO(new Date()), alerta = it.fechaCaptura || it.caducidad;
+  if (it.caducidad < hoy) return 'vencida';
+  if (alerta <= hoy) return 'hoy';
+  return alerta <= sumarDias(hoy, 7) ? 'proxima' : 'ok';
+}
+function calcCaptura() {
+  const cad = fechaISO($('caducidad').value);
+  $('fecha-captura').value = cad ? sumarDias(cad, -diasDe($('categoria').value)) : '';
+}
+
+/* ---------- Pantallas ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const borrarBtn = (tipo, clave) => `<button class="danger" data-borrar="${tipo}" data-clave="${esc(clave)}">Borrar</button>`;
+
+function renderCategorias() {
+  const sel = $('categoria'), previa = sel.value;
+  sel.innerHTML = cats.map(c => `<option value="${esc(c.nombre)}">${esc(c.nombre)} (${esc(c.dias)}d)</option>`).join('');
+  if (cats.some(c => c.nombre === previa)) sel.value = previa;
+  $('tabla-categorias').innerHTML = cats.map(c => `<tr><td>${esc(c.nombre)}</td><td>${esc(c.dias)} días</td><td>${borrarBtn('categoria', c.nombre)}</td></tr>`).join('');
+  calcCaptura();
+}
+function renderCatalogo() {
+  $('tabla-catalogo').innerHTML = Object.entries(catalogo).map(([cod, desc]) => `<tr><td>${esc(cod)}</td><td>${esc(desc)}</td><td>${borrarBtn('codigo', cod)}</td></tr>`).join('') || '<tr><td colspan="3">Sin códigos guardados.</td></tr>';
+}
+async function renderAlertas() {
+  const mio = ++turno;
+  const filtro = $('filtro-estado').value, texto = $('filtro-texto').value.trim().toLowerCase();
+  const cuenta = { vencida: 0, hoy: 0, proxima: 0, ok: 0 };
+  items.forEach(it => cuenta[estado(it)]++);
+  ['vencida','hoy','proxima'].forEach(k => $('cnt-' + k).textContent = cuenta[k]);
+  document.querySelectorAll('.kpi').forEach(k => {
+    k.classList.toggle('active', k.dataset.filter === filtro);
+    k.setAttribute('aria-pressed', k.dataset.filter === filtro);
+  });
+  const lista = items
+    .filter(it => (filtro === 'todas' || estado(it) === filtro) && (!texto || CAMPOS.some(c => String(it[c] || '').toLowerCase().includes(texto))))
+    .sort((a, b) => String(a.fechaCaptura).localeCompare(String(b.fechaCaptura)));
+  const nombres = { vencida: 'Vencida', hoy: 'Atender hoy', proxima: 'Próxima', ok: 'Programada' };
+  const tarjetas = await Promise.all(lista.map(async it => {
+    const st = estado(it), foto = await getFoto(it.id);
+    const dia = it.fechaCaptura || it.caducidad;
+    const gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE'
+      + '&text=' + encodeURIComponent('Barrido/Caducidad: ' + it.descripcion)
+      + `&dates=${dia.replace(/-/g,'')}/${sumarDias(dia, 1).replace(/-/g,'')}`
+      + '&details=' + encodeURIComponent(`Categoría: ${it.categoria} | Caducidad: ${it.caducidad} | Lote: ${it.lote || '-'}`);
+    const faltan = Math.round((Date.parse(it.caducidad) - Date.parse(toISO(new Date()))) / 864e5);
+    return `<div class="item ${st}">
+      <div class="dias"><b>${Math.abs(faltan)}</b>${faltan < 0 ? 'días vencido' : 'días quedan'}${foto ? `<img class="thumb" src="${esc(foto)}" alt="">` : ''}</div>
+      <div><strong>${esc(it.descripcion)}</strong><div class="badge">${nombres[st]}</div>
+        <div class="small">Caduca: ${esc(it.caducidad)}<br>Revisar: ${esc(it.fechaCaptura)}<br>${esc(it.categoria)}${it.lote ? ', lote ' + esc(it.lote) : ''}<br>Código: ${esc(it.codigo)}</div>
+        <div class="small">${esc(it.nota)}</div></div>
+      <div class="row"><button data-editar="${esc(it.id)}">Editar</button><a class="btn" href="${gcal}" target="_blank" rel="noopener">Calendar</a>${borrarBtn('item', it.id)}</div>
+    </div>`;
+  }));
+  if (mio !== turno) return;
+  $('lista').innerHTML = tarjetas.join('') || `<div class="card">${items.length ? 'No hay registros para este filtro.' : 'No hay registros guardados. Empieza en “Capturar”.'}</div>`;
+}
+const renderTodo = () => { renderCategorias(); renderCatalogo(); renderAlertas(); };
+
+/* ---------- Eventos ---------- */
+document.addEventListener('click', async e => {
+  const tab = e.target.closest('[data-tab]'), kpi = e.target.closest('.kpi'), del = e.target.closest('[data-borrar]');
+  if (tab) {
+    document.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('active', b === tab));
+    document.querySelectorAll('main > section').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + tab.dataset.tab));
+    renderTodo();
+  }
+  if (kpi) {
+    $('filtro-estado').value = $('filtro-estado').value === kpi.dataset.filter ? 'todas' : kpi.dataset.filter;
+    renderAlertas();
+  }
+  if (del && confirm('¿Borrar este elemento? No se puede deshacer.')) {
+    const { borrar, clave } = del.dataset;
+    if (borrar === 'item') { items = items.filter(i => i.id !== clave); await deleteFoto(clave); }
+    if (borrar === 'codigo') delete catalogo[clave];
+    if (borrar === 'categoria') { cats = cats.filter(c => c.nombre !== clave); if (!cats.length) cats = [...DEFAULT_CATS]; }
+    guardar(); renderTodo();
+  }
+});
+$('btn-reset').onclick = () => { $('filtro-texto').value = ''; $('filtro-estado').value = 'todas'; renderAlertas(); };
+$('filtro-estado').onchange = $('filtro-texto').oninput = renderAlertas;
+$('categoria').onchange = $('caducidad').onchange = $('caducidad').oninput = calcCaptura;
+
+$('codigo').oninput = () => {
+  const d = $('descripcion'), conocido = catalogo[$('codigo').value.trim()] || '';
+  if (!d.value || d.value === autoDesc) d.value = autoDesc = conocido;
+};
+// El Enter de un lector de códigos no debe enviar el formulario
+$('codigo').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); $($('descripcion').value ? 'caducidad' : 'descripcion').focus(); }
+};
+
+function comprimir(file) {
+  return new Promise((ok, mal) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const f = Math.min(1, 600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * f); c.height = Math.round(img.height * f);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.78));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); mal(); };
+    img.src = url;
+  });
+}
+$('foto').onchange = () => {
+  const file = $('foto').files[0];
+  fotoPromesa = file ? comprimir(file).catch(() => { $('msg-captura').textContent = 'No se pudo leer la foto. Prueba con JPG o PNG.'; return ''; }) : Promise.resolve('');
+};
+$('form').onreset = () => { editId = ''; cerrarCamara(); $('btn-guardar').textContent = 'Guardar registro'; fotoPromesa = Promise.resolve(''); autoDesc = ''; $('msg-captura').textContent = ''; setTimeout(calcCaptura); };
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  calcCaptura();
+  const it = { id: 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7) };
+  CAMPOS.forEach(c => it[c] = $(c === 'fechaCaptura' ? 'fecha-captura' : c).value.trim());
+  if (!it.codigo || !it.descripcion || !it.caducidad) { $('msg-captura').textContent = 'Completa código, descripción y caducidad.'; return; }
+  $('btn-guardar').disabled = true;
+  const foto = await fotoPromesa;
+  const previos = items;
+  items = items.some(x => x.id === editId) ? items.map(x => x.id === editId ? (it.id = editId, it) : x) : [it, ...items];
+  catalogo[it.codigo] = it.descripcion;
+  if (guardar()) {
+    const fotoFallo = foto && !(await saveFoto(it.id, foto));
+    $('form').reset();
+    $('msg-captura').textContent = fotoFallo ? 'Registro guardado, pero la foto no se pudo guardar.' : 'Registro guardado.';
+    $('codigo').focus();
+    renderAlertas();
+  } else items = previos;
+  $('btn-guardar').disabled = false;
+};
+
+$('btn-add-cod').onclick = () => {
+  const cod = $('cat-codigo').value.trim(), desc = $('cat-desc').value.trim();
+  if (!cod || !desc) return alert('Escribe el código y la descripción.');
+  catalogo[cod] = desc; guardar();
+  $('cat-codigo').value = $('cat-desc').value = '';
+  renderCatalogo();
+};
+$('btn-add-categoria').onclick = () => {
+  const nombre = $('nc-nombre').value.trim(), dias = Math.round(Number($('nc-dias').value));
+  if (!nombre || $('nc-dias').value === '' || !(dias >= 0)) return alert('Escribe el nombre y los días (0 o más).');
+  const cat = cats.find(c => c.nombre.toLowerCase() === nombre.toLowerCase());
+  if (cat) {
+    cat.dias = dias;
+    items.forEach(i => { if (i.categoria === cat.nombre) i.fechaCaptura = sumarDias(i.caducidad, -dias); });
+  } else cats.push({ nombre, dias });
+  guardar(); $('nc-nombre').value = ''; renderTodo();
+};
+
+/* ---------- Editar y escanear ---------- */
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-tab]')) cerrarCamara();
+  const b = e.target.closest('[data-editar]');
+  const it = b && items.find(i => i.id === b.dataset.editar);
+  if (!it) return;
+  $('form').reset();
+  document.querySelector('[data-tab="captura"]').click();
+  if (!cats.some(c => c.nombre === it.categoria)) $('categoria').add(new Option(it.categoria, it.categoria));
+  ['codigo','descripcion','categoria','lote','caducidad','nota'].forEach(c => $(c).value = it[c] || '');
+  editId = it.id;
+  calcCaptura();
+  $('btn-guardar').textContent = 'Guardar cambios';
+  scrollTo(0, 0);
+});
+async function cerrarCamara() {
+  const c = camara; camara = null;
+  if (!c) return;
+  try { await c.stop(); } catch {}
+  try { c.clear(); } catch {}
+}
+$('btn-escanear').onclick = async () => {
+  if (camara) return cerrarCamara();
+  if (!window.Html5Qrcode) return void ($('msg-captura').textContent = 'No se pudo cargar el escáner. Revisa tu internet y recarga.');
+  const c = camara = new Html5Qrcode('lector');
+  try {
+    await c.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 250, height: 120 } }, texto => {
+      if (camara !== c) return;
+      $('codigo').value = texto; $('codigo').oninput(); cerrarCamara();
+    });
+    if (camara !== c) { await c.stop(); c.clear(); }
+  } catch {
+    camara = null;
+    $('msg-captura').textContent = 'No se pudo abrir la cámara. Permite el acceso en tu navegador.';
+  }
+};
+
+/* ---------- Respaldo y CSV ---------- */
+function descargar(nombre, contenido, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([contenido], { type }));
+  a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function exportarCSV(pendientes) {
+  const filas = items.filter(i => !pendientes || estado(i) !== 'ok').map(i => CAMPOS.map(c => `"${String(i[c] || '').replace(/"/g, '""')}"`).join(','));
+  descargar(pendientes ? 'alerta_pendientes.csv' : 'alerta_todo.csv', '\uFEFF' + [CAMPOS.join(','), ...filas].join('\r\n'), 'text/csv;charset=utf-8');
+}
+$('btn-csv-todo').onclick = () => exportarCSV(false);
+$('btn-csv-pend').onclick = () => exportarCSV(true);
+$('btn-json').onclick = async () => {
+  const imgs = {};
+  for (const i of items) { const f = await getFoto(i.id); if (f) imgs[i.id] = f; }
+  descargar(`alerta_respaldo_${toISO(new Date())}.json`, JSON.stringify({ items, cats, catalogo, fotos: imgs }), 'application/json');
+};
+$('input-json').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const r = JSON.parse(await file.text());
+    if (!Array.isArray(r.items)) throw 0;
+    let n = 0;
+    for (const i of r.items) {
+      if (!i?.id || !fechaISO(i.caducidad) || items.some(x => x.id === i.id)) continue;
+      items.push(i); n++;
+      if (r.fotos?.[i.id]) await saveFoto(i.id, r.fotos[i.id]);
+    }
+    (r.cats || []).forEach(c => { const x = cats.find(y => y.nombre === c.nombre); if (x) x.dias = c.dias; else cats.push(c); });
+    Object.assign(catalogo, r.catalogo);
+    if (guardar()) $('msg-respaldo').textContent = `Restaurados ${n} registros.`;
+    renderTodo();
+  } catch { $('msg-respaldo').textContent = 'Ese archivo no es un respaldo válido.'; }
+  e.target.value = '';
+};
+// Lector de CSV que respeta comas y saltos de línea entre comillas
+function leerCSV(t) {
+  const cab = t.split(/\r?\n/)[0], sep = cab.split(';').length > cab.split(',').length ? ';' : ',';
+  const filas = []; let fila = [], v = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c !== '"') v += c; else if (t[i+1] === '"') { v += '"'; i++; } else q = false; }
+    else if (c === '"' && v === '') q = true;
+    else if (c === sep) { fila.push(v); v = ''; }
+    else if (c === '\n') { fila.push(v); filas.push(fila); fila = []; v = ''; }
+    else if (c !== '\r') v += c;
+  }
+  if (v || fila.length) filas.push([...fila, v]);
+  return filas;
+}
+$('input-csv').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  let n = 0, omitidos = 0;
+  leerCSV((await file.text()).replace(/^\uFEFF/, '')).slice(1).forEach((col, k) => {
+    if (!col.some(x => x.trim())) return;
+    const it = {};
+    CAMPOS.forEach((c, j) => it[c] = (col[j] || '').trim());
+    it.caducidad = fechaISO(it.caducidad);
+    it.categoria = it.categoria || cats[0].nombre;
+    if (it.caducidad) it.fechaCaptura = fechaISO(it.fechaCaptura) || sumarDias(it.caducidad, -diasDe(it.categoria));
+    if (!it.caducidad || !it.descripcion || items.some(x => CAMPOS.every(c => (x[c] || '') === it[c]))) { omitidos++; return; }
+    items.push({ id: `imp_${Date.now()}_${k}`, ...it });
+    if (it.codigo) catalogo[it.codigo] = it.descripcion;
+    n++;
+  });
+  if (guardar()) $('msg-respaldo').textContent = `Importados ${n}. Omitidos ${omitidos} (repetidos o sin descripción o fecha válida).`;
+  renderTodo();
+  e.target.value = '';
+};
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAlertas(); });
+(async () => {
+  items = leer(LS.items, []);
+  cats = leer(LS.cats, [...DEFAULT_CATS]);
+  catalogo = leer(LS.catalogo, {});
+  try { db = await openDB(); } catch {}
+  navigator.storage?.persist?.();
+  renderTodo();
+})();
+</script>
+</body>
+</html>
